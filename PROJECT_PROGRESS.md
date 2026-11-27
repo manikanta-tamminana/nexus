@@ -9,7 +9,7 @@ _Last updated: 2026-11-28_
 | # | Milestone | Status | Scope |
 |---|---|---|---|
 | M0 | Repository initialization | 🚧 In progress | Monorepo structure, docs, `.gitignore`, `.env.example`, Compose for Postgres + Redis, CI skeleton |
-| M1 | Infrastructure baseline | ⏳ Pending | Verify Compose stack healthy, pgvector enabled, CI validates infra, local runbook |
+| M1 | Infrastructure baseline | ✅ Done (locally) — CI run pending first push | Verify Compose stack healthy, pgvector enabled, CI validates infra, local runbook |
 | M2 | Backend skeleton | ⏳ Pending | Spring Boot 3 / Java 21 / Maven Wrapper, Actuator health, Flyway, Testcontainers, Dockerfile, CI job |
 | M3 | Frontend skeleton | ⏳ Pending | Vite + React + TS + Tailwind, lint/test setup, API client, Dockerfile, CI job |
 | M4 | AI service skeleton | ⏳ Pending | FastAPI, `/health`, settings, Ruff/mypy/pytest, Dockerfile, CI job |
@@ -31,9 +31,25 @@ _Last updated: 2026-11-28_
 - [x] `docker-compose.yml` (PostgreSQL + pgvector, Redis, with health checks)
 - [x] Docs skeleton and ADR-0001
 - [x] CI skeleton (`.github/workflows/ci.yml`)
-- [ ] Set `JAVA_HOME` to JDK 21 locally
-- [ ] Start Docker Desktop and verify `docker compose up -d` → both services healthy
-- [ ] Initial commit and push to GitHub remote
+- [x] Start Docker Desktop and verify `docker compose up -d` → both services healthy (done in M1)
+- [x] Initial commit (`201779a`)
+- [ ] Push to GitHub remote (no remote configured yet)
+- [ ] Set `JAVA_HOME` to JDK 21 locally (required before M2; shell config is changed by the developer)
+
+## M1 — Infrastructure baseline (verified 2026-11-28)
+
+- [x] Local `.env` created from `.env.example` with random 48-char hex passwords (git-ignored, mode 600)
+- [x] `docker compose up -d --wait` → `postgres` and `redis` both **healthy** (0 failing checks, 0 restarts)
+- [x] PostgreSQL 17.12 reachable in-container and from host on `127.0.0.1:5433` with password auth; wrong password rejected
+- [x] Extensions installed by init script: `vector 0.8.7`, `pgcrypto 1.3`; vector distance query returns correct result
+- [x] Redis 7.4.12: authenticated `PING` → `PONG`; unauthenticated → `NOAUTH`; set/get/del round-trip OK; `appendonly yes`
+- [x] Named volumes `nexus_postgres-data`, `nexus_redis-data` mounted; data survives `docker compose restart`
+- [x] Logs reviewed: no unexpected errors (image's default in-container `trust` warning is expected)
+- [x] No application tables created; no secrets in tracked files
+- [ ] CI `infrastructure` job passes on GitHub (needs remote + push)
+
+Notes:
+- Image tags `pg17` / `7-alpine` float on patch versions; consider pinning digests for reproducibility later.
 
 ## Decision log
 
@@ -48,3 +64,4 @@ _Last updated: 2026-11-28_
 | Date | Change |
 |---|---|
 | 2026-11-28 | Repository initialized (M0) |
+| 2026-11-28 | Local infrastructure verified: Postgres + pgvector and Redis healthy (M1) |
