@@ -1,0 +1,65 @@
+# NEXUS — CI
+# Skeleton pipeline for milestone M0. Per-service jobs (backend, frontend, ai-service)
+# are added as each service is scaffolded, scoped with path filters.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  repo-checks:
+    name: Repository checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Ensure no .env files are committed
+        run: |
+          found=$(git ls-files | grep -E '(^|/)\.env($|\.)' | grep -v '\.env\.example$' || true)
+          if [ -n "$found" ]; then
+            echo "::error::Committed env files found:"; echo "$found"; exit 1
+          fi
+
+      - name: Lint shell scripts
+        run: shellcheck scripts/*.sh
+
+  infrastructure:
+    name: Infrastructure (Compose)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Create CI env file from template
+        # Placeholder values from .env.example are fine for an ephemeral CI stack.
+        run: cp .env.example .env
+
+      - name: Validate docker-compose.yml
+        run: docker compose config --quiet
+
+      - name: Start stack and wait for health checks
+        run: docker compose up -d --wait --wait-timeout 120
+
+      - name: Verify pgvector extension
+        run: |
+          docker compose exec -T postgres \
+            psql -U nexus -d nexus -tAc "SELECT extname FROM pg_extension WHERE extname = 'vector';" \
+            | grep -qx vector
+
+      - name: Show service status
+        if: always()
+        run: docker compose ps
+
+      - name: Tear down
+        if: always()
+        run: docker compose down -v
