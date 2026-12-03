@@ -1,9 +1,10 @@
 # NEXUS — AI-Powered Engineering Workspace
 
-NEXUS is a multi-tenant SaaS workspace for engineering teams. It brings project
-management, real-time collaboration, documentation and AI assistance into a single
-place — with AI that understands your team's own documents and can act on your
-workspace through safe, permission-checked tools.
+NEXUS is a multi-tenant SaaS workspace for engineering teams with built-in
+**conversation intelligence**. Teams upload meeting recordings or transcripts; an
+asynchronous pipeline transcribes them, extracts action items, decisions and blockers
+with an LLM (each linked to the exact transcript lines), turns accepted action items into
+tasks, and makes every conversation searchable with cited answers.
 
 > **Status:** 🚧 Early development — repository initialized (milestone M0).
 > No application code yet. See [PROJECT_PROGRESS.md](PROJECT_PROGRESS.md).
@@ -12,6 +13,7 @@ workspace through safe, permission-checked tools.
 
 ## Planned features
 
+- **Conversation intelligence** — upload calls/transcripts; async pipeline extracts action items, decisions and blockers with source citations
 - **Projects, tasks & sprints** — plan and track engineering work
 - **Real-time collaboration** — live updates across team members
 - **Documents** — team knowledge base and document management
@@ -26,22 +28,23 @@ workspace through safe, permission-checked tools.
             ┌──────────────┐
  Browser ──▶│   frontend   │  React · TypeScript · Vite · Tailwind
             └──────┬───────┘
-                   │ REST / WebSocket (/api/v1)
-            ┌──────▼───────┐         internal         ┌──────────────┐
-            │   backend    │ ───────────────────────▶ │  ai-service  │
-            │ Spring Boot  │                          │   FastAPI    │
-            └──┬────────┬──┘                          └──────┬───────┘
-               │        │                                    │
-        ┌──────▼──┐  ┌──▼─────┐                               │
-        │Postgres │  │ Redis  │◀──────────────────────────────┘
-        │+pgvector│  └────────┘     (embeddings in Postgres/pgvector)
-        └─────────┘
+                   │ REST / SSE (/api/v1)
+            ┌──────▼───────┐   XADD jobs    ┌─────────────────┐
+            │  backend API │ ─────────────▶ │  Redis Streams  │
+            │   FastAPI    │ ◀── progress ─ │ (+ cache, rate  │
+            └──────┬───────┘    pub/sub     │  limits, pubsub)│
+                   │                        └────────┬────────┘
+                   │                                 │ XREADGROUP
+            ┌──────▼───────┐                ┌────────▼────────┐
+            │  PostgreSQL  │ ◀───────────── │ pipeline workers│ transcribe → analyze (LLM) → embed
+            │  + pgvector  │    results     │ (same codebase) │
+            └──────────────┘                └─────────────────┘
 ```
 
-- **backend** is the only public API and the system of record (auth, tenancy, business logic).
-- **ai-service** is internal: embeddings, retrieval and LLM orchestration.
-- **PostgreSQL + pgvector** stores relational data and vector embeddings.
-- **Redis** provides caching, rate limiting and pub/sub.
+- **backend API** is the only public API and the system of record (auth, tenancy, business logic).
+- **pipeline workers** run from the same `backend/` codebase and process jobs from Redis Streams (idempotent handlers, retries, dead-letter stream).
+- **PostgreSQL + pgvector** stores relational data, transcripts and vector embeddings.
+- **Redis** provides the job queue, caching, rate limiting and pub/sub.
 
 Details: [docs/architecture/](docs/architecture/) · Decisions: [docs/adr/](docs/adr/)
 
@@ -50,8 +53,8 @@ Details: [docs/architecture/](docs/architecture/) · Decisions: [docs/adr/](docs
 | Layer | Technology |
 |---|---|
 | Frontend | React, TypeScript, Vite, Tailwind CSS |
-| Backend | Java 21, Spring Boot, Spring Security, Spring Data JPA, Maven |
-| AI service | Python, FastAPI |
+| Backend + workers | Python 3.12, FastAPI, Pydantic v2, SQLAlchemy 2.0 (async), Alembic, uv |
+| Job queue | Redis Streams (consumer groups) |
 | Data | PostgreSQL 17 + pgvector, Redis 7 |
 | Infra | Docker, Docker Compose |
 | CI/CD | GitHub Actions |
@@ -61,8 +64,7 @@ Details: [docs/architecture/](docs/architecture/) · Decisions: [docs/adr/](docs
 | Path | Purpose |
 |---|---|
 | [`frontend/`](frontend/) | Web client |
-| [`backend/`](backend/) | Main API (Spring Boot) |
-| [`ai-service/`](ai-service/) | Internal AI service (FastAPI) |
+| [`backend/`](backend/) | Main API and pipeline workers (FastAPI) |
 | [`infrastructure/`](infrastructure/) | Docker and database configuration |
 | [`docs/`](docs/) | Architecture, ADRs, API contracts, runbooks |
 | [`scripts/`](scripts/) | Developer helper scripts |
@@ -76,9 +78,8 @@ Details: [docs/architecture/](docs/architecture/) · Decisions: [docs/adr/](docs
 
 - Git
 - Docker Desktop (running) with Docker Compose v2
-- Java 21 (with `JAVA_HOME` pointing to it) and Maven 3.9+ — from milestone M2
+- Python 3.12+ and [uv](https://docs.astral.sh/uv/) — from milestone M2
 - Node.js 20+ and npm — from milestone M3
-- Python 3.11+ — from milestone M4
 
 Check your machine:
 

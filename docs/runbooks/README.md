@@ -16,4 +16,4 @@ docker compose ps             # expect postgres + redis "healthy"
 | Port 5432 already in use | Expected if Homebrew Postgres runs locally — Docker Postgres uses `POSTGRES_HOST_PORT` (default 5433). |
 | `POSTGRES_PASSWORD is required` | You haven't created `.env` — `cp .env.example .env`. |
 | pgvector extension missing | Init scripts only run on a fresh volume: `docker compose down -v && docker compose up -d` (⚠️ deletes local data). |
-| Maven builds with wrong JDK | `export JAVA_HOME="$(brew --prefix openjdk@21)/libexec/openjdk.jdk/Contents/Home"` |
+| `uv: command not found` | `brew install uv` (or see https://docs.astral.sh/uv/). |

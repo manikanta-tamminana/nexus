@@ -1,5 +1,5 @@
 # NEXUS — CI
-# Skeleton pipeline for milestone M0. Per-service jobs (backend, frontend, ai-service)
+# Skeleton pipeline for milestone M0. Per-service jobs (backend, frontend)
 # are added as each service is scaffolded, scoped with path filters.
 name: CI
 

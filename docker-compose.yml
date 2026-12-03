@@ -2,7 +2,7 @@
 # NEXUS — local development infrastructure
 #
 # Currently provides only the stateful dependencies (PostgreSQL + pgvector,
-# Redis). Application services (backend, ai-service, frontend) are added in
+# Redis). Application services (backend, workers, frontend) are added in
 # their own milestones once they have Dockerfiles and health endpoints.
 #
 # Usage:

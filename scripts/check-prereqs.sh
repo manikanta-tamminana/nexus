@@ -33,33 +33,20 @@ echo "== Required tools"
 require "Git"     git     2  "git --version | sed 's/git version //'"
 require "Node.js" node    20 "node --version"
 require "npm"     npm     10 "npm --version"
-require "Java"    java    21 "java -version 2>&1 | sed -nE 's/.*version \"([^\"]+)\".*/\1/p'"
-require "Maven"   mvn     3  "mvn -v | head -n1 | sed 's/Apache Maven //'"
 require "Python"  python3 3  "python3 --version | sed 's/Python //'"
+require "uv"      uv      0  "uv --version | sed 's/uv //'"
 require "Docker"  docker  20 "docker --version | sed 's/Docker version //'"
 
-if python3 -c 'import sys; sys.exit(0 if sys.version_info >= (3, 11) else 1)' 2>/dev/null; then
+if python3 -c 'import sys; sys.exit(0 if sys.version_info >= (3, 12) else 1)' 2>/dev/null; then
   :
 else
-  fail "Python 3.11+ required"
+  fail "Python 3.12+ required"
 fi
 
 if docker compose version >/dev/null 2>&1; then
   ok "Docker Compose: $(docker compose version --short 2>/dev/null)"
 else
   fail "Docker Compose v2 plugin not available"
-fi
-
-echo
-echo "== Java toolchain"
-java_major=$(major_version "$(java -version 2>&1 | sed -nE 's/.*version "([^"]+)".*/\1/p')")
-mvn_java=$(mvn -v 2>/dev/null | sed -nE 's/^Java version: ([^,]+),.*/\1/p')
-mvn_major=$(major_version "${mvn_java:-0}")
-if [[ "$mvn_major" == "21" ]]; then
-  ok "Maven runs on Java $mvn_java"
-else
-  warn "Maven runs on Java ${mvn_java:-unknown}, but the project targets 21 (java on PATH is $java_major)."
-  warn "  Fix: export JAVA_HOME=\"\$(brew --prefix openjdk@21)/libexec/openjdk.jdk/Contents/Home\""
 fi
 
 echo
@@ -98,8 +85,16 @@ check_port "$redis_port" "REDIS_HOST_PORT"
 
 echo
 echo "== Optional tools"
-command -v gh >/dev/null 2>&1 && ok "GitHub CLI: $(gh --version | head -n1)" || warn "GitHub CLI (gh) not installed — optional"
-[[ -f .env ]] && ok ".env present" || warn ".env missing — run: cp .env.example .env"
+if command -v gh >/dev/null 2>&1; then
+  ok "GitHub CLI: $(gh --version | head -n1)"
+else
+  warn "GitHub CLI (gh) not installed — optional"
+fi
+if [[ -f .env ]]; then
+  ok ".env present"
+else
+  warn ".env missing — run: cp .env.example .env"
+fi
 
 echo
 if [[ $failures -eq 0 ]]; then
